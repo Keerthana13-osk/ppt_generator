@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Slide Generator – PowerPoint from Documents</title>
+  <meta name="description" content="Upload PDFs, Word docs, or text files and instantly generate a professional PowerPoint presentation using AI key-point extraction."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset & base ──────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0A0A0F;
+      --surface:  #14141E;
+      --surface2: #1E1E2D;
+      --border:   #2A2A3F;
+      --pink:     #FF7EB3;
+      --mint:     #00E5FF;
+      --peach:    #FFB86C;
+      --lavender: #BD93F9;
+      --text:     #F8F8F2;
+      --muted:    #8BA4B5;
+      --danger:   #FF5555;
+      --radius:   14px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated pastel background ────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 15% 10%, rgba(189,147,249,.15) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 85% 90%, rgba(0,229,255,.12) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 45% at 50% 50%, rgba(255,126,179,.10) 0%, transparent 55%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Floating particles ────────────────────────────────────────── */
+    .particles {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      overflow: hidden;
+    }
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0;
+      animation: float-up linear infinite;
+    }
+    @keyframes float-up {
+      0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+      10%  { opacity: .45; }
+      90%  { opacity: .45; }
+      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+    }
+
+    /* ── Layout ────────────────────────────────────────────────────── */
+    .wrapper {
+      position: relative; z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    /* ── Header ────────────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 52px;
+    }
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(155,125,232,.12);
+      border: 1px solid rgba(155,125,232,.4);
+      border-radius: 50px;
+      padding: 8px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--lavender);
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+      animation: fade-in .6s ease;
+    }
+    .logo-badge .dot {
+      width: 8px; height: 8px;
+      background: var(--mint);
+      border-radius: 50%;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(126,207,181,.5); }
+      50%      { box-shadow: 0 0 0 8px rgba(126,207,181,0); }
+    }
+
+    header h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1.15;
+      background: linear-gradient(135deg, #6a4fb6 0%, #d48ecf 45%, #f4a47f 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 16px;
+      animation: fade-in .7s ease .1s both;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 17px;
+      max-width: 540px;
+      margin: 0 auto;
+      line-height: 1.6;
+      animation: fade-in .7s ease .2s both;
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Feature pills ─────────────────────────────────────────────── */
+    .features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 24px;
+      animation: fade-in .7s ease .3s both;
+    }
+    .feat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(30,30,45,.65);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 6px 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+      backdrop-filter: blur(6px);
+    }
+    .feat-pill .icon { font-size: 14px; }
+
+    /* ── Card ──────────────────────────────────────────────────────── */
+    .card {
+      background: rgba(20,20,30,.88);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 36px 40px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 20px 60px rgba(0,0,0,.4), 0 4px 20px rgba(0,0,0,.2);
+      animation: fade-in .7s ease .35s both;
+    }
+
+    /* ── Form sections ─────────────────────────────────────────────── */
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--lavender);
+      margin-bottom: 14px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Input ─────────────────────────────────────────────────────── */
+    .input-group { margin-bottom: 28px; }
+    .input-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    .input-group input[type="text"],
+    .input-group input[type="number"] {
+      width: 100%;
+      background: rgba(30,30,45,.75);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      outline: none;
+      transition: border-color .25s, box-shadow .25s, background .25s;
+    }
+    .input-group input:focus {
+      border-color: var(--lavender);
+      background: rgba(42,42,63,.95);
+      box-shadow: 0 0 0 3px rgba(189,147,249,.2);
+    }
+    .input-group input::placeholder { color: var(--muted); opacity: .7; }
+
+    /* ── Slide count row ───────────────────────────────────────────── */
+    .slide-count-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .slide-count-row label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .slide-count-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--lavender);
+      cursor: pointer;
+    }
+    .slide-count-badge {
+      min-width: 44px;
+      text-align: center;
+      background: rgba(155,125,232,.15);
+      border: 1px solid rgba(155,125,232,.4);
+      color: var(--lavender);
+      font-weight: 700;
+      font-size: 14px;
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    /* ── Drop zone ─────────────────────────────────────────────────── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 44px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .25s;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 28px;
+      background: rgba(30,30,45,.4);
+    }
+    .drop-zone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(155,125,232,.06), rgba(126,207,181,.06));
+      opacity: 0;
+      transition: opacity .25s;
+    }
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--lavender);
+      box-shadow: inset 0 0 30px rgba(155,125,232,.08);
+    }
+    .drop-zone:hover::before,
+    .drop-zone.drag-over::before { opacity: 1; }
+
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; z-index: 2;
+    }
+    .drop-icon {
+      font-size: 48px;
+      margin-bottom: 14px;
+      display: block;
+      filter: drop-shadow(0 0 12px rgba(212,142,207,.5));
+    }
+    .drop-zone h3 {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .drop-zone p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .drop-zone .supported-types {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .type-badge {
+      background: rgba(155,125,232,.1);
+      border: 1px solid rgba(155,125,232,.3);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--lavender);
+    }
+
+    /* ── File list ─────────────────────────────────────────────────── */
+    #file-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(30,30,45,.7);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 16px;
+      animation: slide-in .25s ease;
+    }
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateX(-12px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .file-icon { font-size: 22px; flex-shrink: 0; }
+    .file-info { flex: 1; min-width: 0; }
+    .file-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-size { font-size: 12px; color: var(--muted); }
+    .file-remove {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color .2s, background .2s;
+      flex-shrink: 0;
+    }
+    .file-remove:hover { color: var(--danger); background: rgba(224,122,143,.1); }
+
+    /* ── Submit button ─────────────────────────────────────────────── */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 17px 28px;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: .01em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform .18s, box-shadow .18s, opacity .18s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #b87fd4 0%, #9b7de8 50%, #7ecfb5 100%);
+      color: #fff;
+      box-shadow: 0 8px 32px rgba(155,125,232,.35);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(155,125,232,.5); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent);
+      transform: translateX(-100%);
+      transition: transform .5s;
+    }
+    .btn-primary:hover::after { transform: translateX(100%); }
+
+    .btn:disabled { opacity: .55; cursor: not-allowed; transform: none !important; }
+    .btn .spinner {
+      width: 20px; height: 20px;
+      border: 3px solid rgba(189,147,249,.4);
+      border-top-color: var(--mint);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    .btn.loading .spinner { display: block; }
+    .btn.loading .btn-text { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Status messages ───────────────────────────────────────────── */
+    .status {
+      margin-top: 20px;
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-size: 14.5px;
+      font-weight: 500;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      animation: fade-in .3s ease;
+    }
+    .status.visible { display: flex; }
+    .status.success {
+      background: rgba(126,207,181,.15);
+      border: 1px solid rgba(126,207,181,.4);
+      color: #4aab8a;
+    }
+    .status.error {
+      background: rgba(224,122,143,.12);
+      border: 1px solid rgba(224,122,143,.35);
+      color: #c0536a;
+    }
+    .status.info {
+      background: rgba(155,125,232,.12);
+      border: 1px solid rgba(155,125,232,.35);
+      color: var(--lavender);
+    }
+
+    /* ── Progress bar ──────────────────────────────────────────────── */
+    .progress-wrap {
+      display: none;
+      margin-top: 20px;
+    }
+    .progress-wrap.visible { display: block; }
+    .progress-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .progress-bar-bg {
+      background: var(--surface2);
+      border-radius: 50px;
+      height: 8px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--lavender), var(--pink), var(--mint));
+      border-radius: 50px;
+      width: 0%;
+      transition: width .4s ease;
+    }
+
+    /* ── How it works ──────────────────────────────────────────────── */
+    .how-section {
+      margin-top: 60px;
+      animation: fade-in .7s ease .5s both;
+    }
+    .how-section h2 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text);
+      margin-bottom: 32px;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 16px;
+    }
+    .step-card {
+      background: rgba(20,20,30,.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px 20px;
+      text-align: center;
+      transition: transform .25s, border-color .25s, box-shadow .25s;
+      backdrop-filter: blur(8px);
+    }
+    .step-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(189,147,249,.5);
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    .step-num {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--lavender), var(--pink));
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      margin: 0 auto 14px;
+    }
+    .step-card h3 { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .step-card p  { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    /* ── Footer ────────────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 60px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+    footer span { color: var(--lavender); }
+
+    /* ── Theme picker ───────────────────────────────────────────────── */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .theme-card {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+      aspect-ratio: 16/9;
+      background: #111;
+    }
+    .theme-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    }
+    .theme-card.selected {
+      border-color: var(--lavender);
+      box-shadow: 0 0 0 3px rgba(155,125,232,.35);
+    }
+    .theme-preview {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .tp-header {
+      height: 30%;
+      display: flex;
+      align-items: center;
+      padding-left: 12%;
+      gap: 5%;
+    }
+    .tp-accent-bar {
+      width: 8%;
+      height: 100%;
+      flex-shrink: 0;
+    }
+    .tp-title-line {
+      height: 6px;
+      width: 55%;
+      border-radius: 3px;
+      opacity: .85;
+    }
+    .tp-body {
+      flex: 1;
+      padding: 5% 6%;
+      display: flex;
+      flex-direction: column;
+      gap: 4%;
+    }
+    .tp-bullet-row {
+      display: flex;
+      align-items: center;
+      gap: 6%;
+      height: 14%;
+      border-radius: 3px;
+      padding: 0 4%;
+    }
+    .tp-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .tp-line {
+      height: 3px;
+      border-radius: 2px;
+      flex: 1;
+      opacity: .7;
+    }
+    .theme-name {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 4px;
+      color: #fff;
+      background: linear-gradient(transparent, rgba(0,0,0,.7));
+      letter-spacing: .03em;
+    }
+    .theme-check {
+      position: absolute;
+      top: 6px;
+      right: 7px;
+      width: 18px;
+      height: 18px;
+      background: var(--lavender);
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #fff;
+    }
+    .theme-card.selected .theme-check { display: flex; }
+
+    /* ── Responsive ────────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .card { padding: 24px 18px; }
+      .slide-count-row { flex-wrap: wrap; }
+      .theme-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Particles -->
+<div class="particles" id="particles"></div>
+
+<div class="wrapper">
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="logo-badge">
+      <span class="dot"></span> AI-Powered Slide Generator
+    </div>
+    <h1>Turn Documents into<br/>Stunning Presentations</h1>
+    <p>Upload any PDF, Word doc, or text file. Our engine extracts key points and builds a professional PowerPoint—ready to download instantly.</p>
+    <div class="features">
+      <span class="feat-pill"><span class="icon">📄</span> PDF Support</span>
+      <span class="feat-pill"><span class="icon">📝</span> Word (.docx)</span>
+      <span class="feat-pill"><span class="icon">🗒️</span> Plain Text</span>
+      <span class="feat-pill"><span class="icon">🎨</span> Pro Design</span>
+      <span class="feat-pill"><span class="icon">⬇️</span> Auto Download</span>
+      <span class="feat-pill"><span class="icon">📊</span> Up to 30 Slides</span>
+    </div>
+  </header>
+
+  <!-- ── Main Form Card ── -->
+  <div class="card">
+
+    <form id="gen-form" autocomplete="off">
+
+      <!-- Topic input -->
+      <div class="section-label">Presentation Topic</div>
+      <div class="input-group">
+        <label for="topic">Enter the title / topic of your presentation</label>
+        <input
+          type="text" id="topic" name="topic"
+          placeholder="e.g. Machine Learning Fundamentals"
+          required maxlength="150"
+        />
+      </div>
+
+      <!-- Slide count slider -->
+      <div class="section-label">Slide Limit</div>
+      <div class="slide-count-row" style="margin-bottom:28px;">
+        <label for="slide-range">Max Slides</label>
+        <input type="range" id="slide-range" name="max_slides"
+               min="5" max="30" value="20" step="1"/>
+        <span class="slide-count-badge" id="slide-badge">20</span>
+      </div>
+
+      <!-- Theme picker -->
+      <div class="section-label">Presentation Theme</div>
+      <input type="hidden" id="theme-input" name="theme" value="ocean_night"/>
+      <div class="theme-grid" id="theme-grid">
+
+        <!-- 1. Ocean Night (Dark) -->
+        <div class="theme-card selected" data-theme="ocean_night" tabindex="0" role="radio" aria-label="Ocean Night theme">
+          <div class="theme-check">✓</div>
+          <div class="theme-preview" style="background:#0D1B2A">
+            <div class="tp-header" style="background:#0A1422">
+              <div class="tp-accent-bar" style="background:#1F6FEB"></div>
+              <div class="tp-title-line" style="background:#F0F4FF"></div>
+            </div>
+            <div class="tp-body">
+              <div class="tp-bullet-row" style="background:#12243C"><div class="tp-dot" style="background:#06D6A0"></div><div class="tp-line" style="background:#F0F4FF"></div></div>
+              <div class="tp-bullet-row" style="background:#0E1B2E"><div class="tp-dot" style="background:#06D6A0"></div><div class="tp-line" style="background:#F0F4FF"></div></div>
+              <div class="tp-bullet-row" style="background:#12243C"><div class="tp-dot" style="background:#06D6A0"></div><div class="tp-line" style="background:#F0F4FF"></div></div>
+            </div>
+          </div>
+          <div class="theme-name">Ocean Night (Dark)</div>
+        </div>
+
+        <!-- 2. Midnight Rose (Dark) -->
+        <div class="theme-card" data-theme="midnight_rose" tabindex="0" role="radio" aria-label="Midnight Rose theme">
+          <div class="theme-check">✓</div>
+          <div class="theme-preview" style="background:#1A0A14">
+            <div class="tp-header" style="background:#10060E">
+              <div class="tp-accent-bar" style="background:#EC4899"></div>
+              <div class="tp-title-line" style="background:#FFF0F8"></div>
+            </div>
+            <div class="tp-body">
+              <div class="tp-bullet-row" style="background:#2A1020"><div class="tp-dot" style="background:#F59E0B"></div><div class="tp-line" style="background:#FFF0F8"></div></div>
+              <div class="tp-bullet-row" style="background:#220C1A"><div class="tp-dot" style="background:#F59E0B"></div><div class="tp-line" style="background:#FFF0F8"></div></div>
+              <div class="tp-bullet-row" style="background:#2A1020"><div class="tp-dot" style="background:#F59E0B"></div><div class="tp-line" style="background:#FFF0F8"></div></div>
+            </div>
+          </div>
+          <div class="theme-name">Midnight Rose (Dark)</div>
+        </div>
+
+        <!-- 3. Arctic Light (Light) -->
+        <div class="theme-card" data-theme="arctic_light" tabindex="0" role="radio" aria-label="Arctic Light theme">
+          <div class="theme-check">✓</div>
+          <div class="theme-preview" style="background:#F8FAFC">
+            <div class="tp-header" style="background:#F1F5F9">
+              <div class="tp-accent-bar" style="background:#0284C7"></div>
+              <div class="tp-title-line" style="background:#0F172A"></div>
+            </div>
+            <div class="tp-body">
+              <div class="tp-bullet-row" style="background:#F1F5F9"><div class="tp-dot" style="background:#059669"></div><div class="tp-line" style="background:#0F172A"></div></div>
+              <div class="tp-bullet-row" style="background:#E2E8F0"><div class="tp-dot" style="background:#059669"></div><div class="tp-line" style="background:#0F172A"></div></div>
+              <div class="tp-bullet-row" style="background:#F1F5F9"><div class="tp-dot" style="background:#059669"></div><div class="tp-line" style="background:#0F172A"></div></div>
+            </div>
+          </div>
+          <div class="theme-name" style="color:#0F172A; text-shadow:0 0 2px #fff; background:linear-gradient(transparent, rgba(255,255,255,.9))">Arctic Light (Light)</div>
+        </div>
+
+        <!-- 4. Solar Breeze (Light) -->
+        <div class="theme-card" data-theme="solar_breeze" tabindex="0" role="radio" aria-label="Solar Breeze theme">
+          <div class="theme-check">✓</div>
+          <div class="theme-preview" style="background:#FFFAF0">
+            <div class="tp-header" style="background:#FFF4E6">
+              <div class="tp-accent-bar" style="background:#EA580C"></div>
+              <div class="tp-title-line" style="background:#431407"></div>
+            </div>
+            <div class="tp-body">
+              <div class="tp-bullet-row" style="background:#FFEFD5"><div class="tp-dot" style="background:#BE185D"></div><div class="tp-line" style="background:#431407"></div></div>
+              <div class="tp-bullet-row" style="background:#FFE4C4"><div class="tp-dot" style="background:#BE185D"></div><div class="tp-line" style="background:#431407"></div></div>
+              <div class="tp-bullet-row" style="background:#FFEFD5"><div class="tp-dot" style="background:#BE185D"></div><div class="tp-line" style="background:#431407"></div></div>
+            </div>
+          </div>
+          <div class="theme-name" style="color:#431407; text-shadow:0 0 2px #fff; background:linear-gradient(transparent, rgba(255,255,255,.9))">Solar Breeze (Light)</div>
+        </div>
+
+      </div><!-- /theme-grid -->
+
+      <!-- Drop zone -->
+      <div class="section-label">Upload Documents</div>
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" name="files"
+               accept=".pdf,.txt,.docx,.doc" multiple/>
+        <span class="drop-icon">📂</span>
+        <h3>Drag & Drop files here</h3>
+        <p>or click to browse your computer</p>
+        <div class="supported-types">
+          <span class="type-badge">PDF</span>
+          <span class="type-badge">DOCX</span>
+          <span class="type-badge">TXT</span>
+        </div>
+      </div>
+
+      <!-- File list -->
+      <ul id="file-list"></ul>
+
+      <!-- Submit -->
+      <button type="submit" class="btn btn-primary" id="gen-btn">
+        <span class="btn-text">✨ &nbsp;Generate Presentation</span>
+        <span class="spinner"></span>
+      </button>
+
+    </form>
+
+    <!-- Progress -->
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-label">
+        <span id="progress-text">Processing your files…</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Status -->
+    <div class="status" id="status-msg"></div>
+
+  </div><!-- / card -->
+
+  <!-- ── How it works ── -->
+  <section class="how-section">
+    <h2>How It Works</h2>
+    <div class="steps">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>Enter Topic</h3>
+        <p>Give your presentation a clear title or subject.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>Upload Files</h3>
+        <p>Add one or more PDFs, Word documents, or text files.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>AI Extracts</h3>
+        <p>Key points and paragraphs are intelligently extracted.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <h3>Slides Built</h3>
+        <p>A professional PPTX is generated with up to 30 slides.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">5</div>
+        <h3>Auto Download</h3>
+        <p>Your presentation downloads automatically—ready to use.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Built with ❤️ <span>AI Slide Generator</span></p>
+  </footer>
+
+</div><!-- / wrapper -->
+
+<script>
+/* ── Particle generator ─────────────────────────────────────────────── */
+(function(){
+  const container = document.getElementById('particles');
+  const colors = ['#1f6feb','#06d6a0','#ffd166','#58a6ff'];
+  for(let i=0;i<22;i++){
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random()*5+2;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${Math.random()*12+8}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    container.appendChild(p);
+  }
+})();
+
+/* ── Slide range ────────────────────────────────────────────────────── */
+const slideRange = document.getElementById('slide-range');
+const slideBadge = document.getElementById('slide-badge');
+slideRange.addEventListener('input', () => { slideBadge.textContent = slideRange.value; });
+
+/* ── Theme picker ───────────────────────────────────────────────────── */
+const themeInput = document.getElementById('theme-input');
+const themeCards = document.querySelectorAll('.theme-card');
+
+function selectTheme(card) {
+  themeCards.forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  themeInput.value = card.dataset.theme;
+}
+
+themeCards.forEach(card => {
+  card.addEventListener('click', () => selectTheme(card));
+  card.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectTheme(card); }
+  });
+});
+
+/* ── File management ────────────────────────────────────────────────── */
+let selectedFiles = [];
+
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const fileList   = document.getElementById('file-list');
+
+function fileIcon(name){
+  const ext = name.split('.').pop().toLowerCase();
+  if(ext==='pdf')  return '📕';
+  if(ext==='docx'||ext==='doc') return '📘';
+  return '📄';
+}
+
+function formatSize(bytes){
+  if(bytes<1024)       return bytes+'B';
+  if(bytes<1048576)    return (bytes/1024).toFixed(1)+'KB';
+  return (bytes/1048576).toFixed(2)+'MB';
+}
+
+function renderFiles(){
+  fileList.innerHTML='';
+  selectedFiles.forEach((f,i)=>{
+    const li = document.createElement('li');
+    li.className='file-item';
+    li.innerHTML=`
+      <span class="file-icon">${fileIcon(f.name)}</span>
+      <div class="file-info">
+        <div class="file-name" title="${f.name}">${f.name}</div>
+        <div class="file-size">${formatSize(f.size)}</div>
+      </div>
+      <button class="file-remove" title="Remove" data-idx="${i}">✕</button>
+    `;
+    fileList.appendChild(li);
+  });
+  fileList.querySelectorAll('.file-remove').forEach(btn=>{
+    btn.onclick=()=>{
+      selectedFiles.splice(+btn.dataset.idx,1);
+      renderFiles();
+    };
+  });
+}
+
+function addFiles(newFiles){
+  const allowed = ['pdf','txt','docx','doc'];
+  Array.from(newFiles).forEach(f=>{
+    const ext = f.name.split('.').pop().toLowerCase();
+    if(allowed.includes(ext) && !selectedFiles.find(x=>x.name===f.name&&x.size===f.size)){
+      selectedFiles.push(f);
+    }
+  });
+  renderFiles();
+}
+
+fileInput.addEventListener('change', ()=>{ addFiles(fileInput.files); fileInput.value=''; });
+
+dropZone.addEventListener('dragover', e=>{ e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', ()=>{ dropZone.classList.remove('drag-over'); });
+dropZone.addEventListener('drop', e=>{
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  addFiles(e.dataTransfer.files);
+});
+
+/* ── Form submit ─────────────────────────────────────────────────────── */
+const form       = document.getElementById('gen-form');
+const genBtn     = document.getElementById('gen-btn');
+const statusMsg  = document.getElementById('status-msg');
+const progressW  = document.getElementById('progress-wrap');
+const progressF  = document.getElementById('progress-fill');
+const progressT  = document.getElementById('progress-text');
+const progressP  = document.getElementById('progress-pct');
+
+function showStatus(msg, type){
+  statusMsg.className = 'status visible ' + type;
+  statusMsg.innerHTML = (type==='success'?'✅':type==='error'?'❌':'⏳') + ' ' + msg;
+}
+
+function animateProgress(steps, labels){
+  let i=0;
+  return new Promise(resolve=>{
+    function next(){
+      if(i>=steps.length){resolve();return;}
+      const pct = steps[i];
+      const lbl = labels[i] || 'Processing…';
+      progressF.style.width = pct+'%';
+      progressT.textContent = lbl;
+      progressP.textContent = pct+'%';
+      i++;
+      setTimeout(next, 700);
+    }
+    next();
+  });
+}
+
+form.addEventListener('submit', async(e)=>{
+  e.preventDefault();
+
+  const topic = document.getElementById('topic').value.trim();
+  if(!topic){ showStatus('Please enter a presentation topic.','error'); return; }
+  if(selectedFiles.length===0){ showStatus('Please upload at least one file.','error'); return; }
+
+  // UI: loading state
+  genBtn.classList.add('loading');
+  genBtn.disabled = true;
+  statusMsg.className = 'status';
+  progressW.classList.add('visible');
+  progressF.style.width='0%';
+
+  // Fake progress animation
+  const progressPromise = animateProgress(
+    [10, 30, 55, 75, 90],
+    [
+      'Reading your documents…',
+      'Extracting key points…',
+      'Structuring slide content…',
+      'Applying professional design…',
+      'Finalizing presentation…'
+    ]
+  );
+
+  // Build FormData
+  const fd = new FormData();
+  fd.append('topic', topic);
+  fd.append('max_slides', slideRange.value);
+  fd.append('theme', document.getElementById('theme-input').value);
+  selectedFiles.forEach(f=> fd.append('files', f));
+
+  try {
+    await progressPromise;
+
+    const resp = await fetch('/generate', { method:'POST', body: fd });
+
+    progressF.style.width='100%';
+    progressT.textContent='Done!';
+    progressP.textContent='100%';
+
+    if(!resp.ok){
+      const errJson = await resp.json().catch(()=>({error:'Unknown server error.'}));
+      throw new Error(errJson.error || 'Server error');
+    }
+
+    const blob = await resp.blob();
+    const disposition = resp.headers.get('Content-Disposition')||'';
+    let filename = 'presentation.pptx';
+    const fmatch = disposition.match(/filename[^;=\n]*=([^;\n]*)/);
+    if(fmatch) filename = fmatch[1].replace(/['"]/g,'').trim();
+
+    // Auto-download
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download=filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+
+    showStatus(`🎉 "${filename}" has been generated and downloaded!`, 'success');
+
+  } catch(err){
+    showStatus(err.message || 'Something went wrong. Please try again.', 'error');
+    progressF.style.width='0%';
+  } finally {
+    genBtn.classList.remove('loading');
+    genBtn.disabled = false;
+    setTimeout(()=>progressW.classList.remove('visible'),3000);
+  }
+});
+</script>
+</body>
+</html>
